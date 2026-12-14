@@ -70,7 +70,7 @@ $env:ELECTRON_RUN_AS_NODE = '1'
 卸载请用同样的命令换成 `remove`，并从 profile 补丁里删掉 `preset-tool-guard` 配置段——只移除包行会留下
 一段悬空配置。
 
-npm 包名为 `dsh-preset-tool-guard`；指定 `dsh-preset-tool-guard@0.1.3` 可固定本次版本。
+DSH Core 0.3.0-rc.1/rc.2 请安装 [GitHub 0.1.4 安装包](https://github.com/KouzakiUmi/dsh-preset-tool-guard/releases/download/v0.1.4/dsh-preset-tool-guard.tgz)。新版从 Agent 作用域读取可限制工具，保留旧接口回退；旧 npm 版本 不含此修复。
 
 ## 配置
 

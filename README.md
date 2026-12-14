@@ -74,7 +74,7 @@ On load, the plugin also sweeps existing agents returned by `agents.list()` and 
 To remove it, run the same command with `remove`, and delete the `preset-tool-guard` entry from your
 profile patch (see below). Removing the package row alone leaves a dangling config block.
 
-The npm package is `dsh-preset-tool-guard`; use `dsh-preset-tool-guard@0.1.3` to pin this release.
+For DSH Core 0.3.0-rc.1/rc.2, install the [0.1.4 GitHub tarball](https://github.com/KouzakiUmi/dsh-preset-tool-guard/releases/download/v0.1.4/dsh-preset-tool-guard.tgz). It uses scoped tool names while keeping the legacy view fallback. The older npm release does not contain this fix.
 
 ## Configure
 
