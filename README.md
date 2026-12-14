@@ -127,10 +127,9 @@ the code default `false` (masking enabled).
 - Names are resolved against the scope's restrictable set **before** the call: a name the agent cannot
   see is skipped (never thrown), so a provider upgrade that renames a tool degrades to a smaller saving
   plus a report note, not to a startable-but-broken deployment.
-- `ToolRuntime.view()` is not part of the documented Service contract. The plugin probes it and, if it
-  is unavailable, **skips masking and says so** rather than falling back to `schemas()` — the two sets
-  differ (schemas include the agent's own layer and the reserved transport name), and feeding those
-  names to `restrict()` would make the whole call fail.
+- On DSH 0.3.0-rc.1, masks use `tools.names(scope).restrictable`. Earlier hosts use `ToolRuntime.view()`.
+  If neither can enumerate restrictable names, the plugin warns and leaves the mask unchanged.
+  `schemas()` is only used for estimates where available, never to select mask entries.
 - The reserved PTC transport `run_code` is never written into a filter.
 - An allowlist with no restrictable matches is skipped with a warning; `deny`, prefixes and disabled
   groups still apply. An empty allowlist therefore does not clear the inherited tool surface.
