@@ -2,8 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { apply } from '../lib/index.js'
 
-function host(config, initial = ['safe', 'blocked']) {
-  const events = new Map(), effects = [], warnings = [], masks = new Set()
+function host(config, initial = ['safe', 'blocked'], api = 'legacy') {
+  const events = new Map(), effects = [], warnings = [], reports = [], masks = new Set()
   const inherited = new Set(initial), own = new Set(['own_tool'])
   let preset = 'minimal', calls = 0
   const emit = (name, ...args) => events.get(name)?.(...args)
@@ -20,17 +20,19 @@ function host(config, initial = ['safe', 'blocked']) {
     return () => { masks.delete(filter); emit('tools/change') }
   } } } }
   const tools = {
-    view: () => ({ restrictableNames: new Set(inherited) }),
-    schemas: () => [...inherited, ...own].filter(visible).map(name => ({ name })),
+    ...(api === 'legacy' ? { view: () => ({ restrictableNames: new Set(inherited) }) } : {}),
+    ...(api === 'rc1'
+      ? { names: () => ({ restrictable: new Set(inherited), known: new Set([...inherited, ...own]) }) }
+      : { schemas: () => [...inherited, ...own].filter(visible).map(name => ({ name })) }),
   }
-  const ctx = { tools, logger: { info() {}, warn: line => warnings.push(line) },
+  const ctx = { tools, logger: { info: line => reports.push(line), warn: line => warnings.push(line) },
     get: name => name === 'agents' ? { list: () => [agent], get: () => agent }
       : name === 'agentPresets' ? { composedPreset: () => preset } : undefined,
     on: (name, handler) => events.set(name, handler),
     effect: fn => effects.push(fn()),
   }
   apply(ctx, { ...config, reportFile: false })
-  return { visible, warnings, masks, emit, agent,
+  return { visible, warnings, reports, tools, masks, emit, agent,
     add(name) { inherited.add(name); emit('tools/change') },
     select(name) { preset = name; emit('agent-preset/selected', agent.id) },
     unload() { for (const fn of effects) fn() },
@@ -88,4 +90,44 @@ test('empty allowlist retains late bottom-rule monitoring', () => {
   const h = host({ allowlists: { minimal: [] }, denyPrefixes: ['mcp_'] })
   h.add('mcp_new')
   assert.equal(h.visible('mcp_new'), false)
+})
+
+test('RC1 uses scoped names for allow, deny and late updates, not schema projection', () => {
+  const h = host({ allowlists: { minimal: ['safe', 'blocked', 'own_tool', 'run_code'] },
+    deny: ['blocked', 'own_tool', 'run_code'], denyPrefixes: ['mcp_'] },
+  ['safe', 'blocked', 'extra'], 'rc1')
+  assert.deepEqual([...h.masks], [{ allow: ['safe', 'blocked'], deny: ['blocked'] }])
+  assert.equal(h.visible('safe'), true)
+  assert.equal(h.visible('extra'), false)
+  assert.equal(h.visible('blocked'), false)
+  assert.equal(h.visible('own_tool'), true)
+  assert.ok(h.reports.some(line => line.includes('schema bytes unavailable') && line.includes('own_tool')))
+  h.add('mcp_late')
+  assert.deepEqual([...h.masks].at(-1), { deny: ['mcp_late'] })
+  const old = [...h.masks]
+  delete h.tools.names
+  h.select('full')
+  assert.deepEqual([...h.masks], old)
+  assert.match(h.warnings.at(-1), /tools.names.*本次不变更掩码/)
+  h.unload()
+  assert.equal(h.visible('blocked'), true)
+})
+
+test('missing restrictable enumeration warns without treating schemas as a mask', () => {
+  const h = host({ allowlists: { minimal: ['safe'] }, deny: ['blocked'] },
+    ['safe', 'blocked'], 'unsupported')
+  assert.equal(h.masks.size, 0)
+  assert.equal(h.visible('blocked'), true)
+  assert.ok(h.warnings.some(line => line.includes('本次不变更掩码')))
+  assert.ok(!h.reports.some(line => line.includes('excluded')))
+})
+
+test('RC1 dry run never installs a mask, including late tools', () => {
+  const h = host({ dryRun: true, deny: ['blocked'], denyPrefixes: ['mcp_'] },
+    ['safe', 'blocked'], 'rc1')
+  h.add('mcp_late')
+  assert.equal(h.masks.size, 0)
+  assert.equal(h.visible('blocked'), true)
+  assert.equal(h.visible('mcp_late'), true)
+  assert.ok(h.reports.some(line => line.includes('would exclude late')))
 })

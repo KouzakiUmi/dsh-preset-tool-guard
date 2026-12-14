@@ -119,9 +119,8 @@ npm 包名为 `dsh-preset-tool-guard`；指定 `dsh-preset-tool-guard@0.1.3` 可
   工具；跳过安装会把 fail-closed 策略悄悄变成 fail-open。
 - 每个名字都会先与作用域的可限制集合求交：看不到的名字只跳过（绝不抛错），所以提供方升级改名只会表现为
   少省一些 + 报告里的一条提示，而不是起得来却坏掉的部署。
-- `ToolRuntime.view()` 不在文档化的 Service 契约里。插件会做能力探测；一旦不可用就**跳过掩码并明确
-  说明**，而**不**退回到 `schemas()`——两者的集合语义不同（schemas 含 Agent 自身层与保留传输名），
-  把那些名字喂给 `restrict()` 会让整次调用失败。
+- DSH 0.3.0-rc.1 使用 `tools.names(scope).restrictable`，旧版使用 `ToolRuntime.view()`。
+  两者都无法枚举时明确告警并保留原掩码。`schemas()` 仅在可用时用于估算体积，不用于选择掩码条目。
 - PTC 的保留传输名 `run_code` 永远不会写进 filter。
 - 白名单与该作用域可限制工具**没有交集**时跳过白名单并告警，`deny`、前缀与禁用组仍生效。
   空白名单也采用这个保护行为，不会清空继承工具面。
